@@ -52,12 +52,33 @@ namespace EmployeeAdminPortal.Controllers
 
         [HttpPut]
         [Route("{id:guid}")]
-        public IActionResult UpdateEmployee(Guid id, )
+        public IActionResult UpdateEmployee(Guid id, UpdateEmployeeDto updateEmployeeDto)
         {
+            var emp = dbContext.Employees.Find(id);
+            if(emp is null)
+            {
+                return NotFound();
+            }
+            emp.Name = updateEmployeeDto.Name;
+            emp.Email = updateEmployeeDto.Email;
+            emp.Phone = updateEmployeeDto.Phone;
+            emp.Salary = updateEmployeeDto.Salary;
 
+            dbContext.SaveChanges();
 
+            return Ok(emp)
         }
 
+        [HttpDelete]
+        [Route("{id:guid}")]
+        public IActionResult DeleteEmployee(Guid id) {
+            var emp = dbContext.Employees.Find(id);
+            if(emp is null) return NotFound();
+
+            dbContext.Employees.Remove(emp);
+            dbContext.SaveChanges() ;
+            return Ok();
+        }
 
     }
 }
