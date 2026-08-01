@@ -41,5 +41,23 @@ namespace EmployeeAdminPortal.Controllers
             return Ok(employeeEntity);
         }
 
+        [HttpGet]
+        [Route("{id:guid}")]
+        public IActionResult GetEmployeeId(Guid id)
+        {
+            var emp = dbContext.Employees.Find(id);
+            if (emp is null) return NotFound();
+            return Ok(emp);
+        }
+
+        [HttpPut]
+        [Route("{id:guid}")]
+        public IActionResult UpdateEmployee(Guid id, )
+        {
+
+
+        }
+
+
     }
 }
