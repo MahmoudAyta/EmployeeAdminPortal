@@ -65,8 +65,6 @@ https://localhost:<port>/swagger
 
 ### Swagger UI
 
-> Replace the placeholder below with a screenshot of your Swagger page.
-
 <img width="1490" height="1001" alt="image" src="https://github.com/user-attachments/assets/17c38971-03da-4d42-8d37-8aaf391d5f9a" />
 
 ## Project Structure
