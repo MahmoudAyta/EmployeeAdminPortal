@@ -66,7 +66,7 @@ namespace EmployeeAdminPortal.Controllers
 
             dbContext.SaveChanges();
 
-            return Ok(emp)
+            return Ok(emp);
         }
 
         [HttpDelete]
