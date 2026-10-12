@@ -1,84 +1,84 @@
 ﻿using EmployeeAdminPortal.Data;
 using EmployeeAdminPortal.Models;
 using EmployeeAdminPortal.Models.Entities;
-using Microsoft.AspNetCore.Http;
+using MassTransit;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using PharmaPOS.Contracts.Events;
 
-namespace EmployeeAdminPortal.Controllers
+namespace EmployeeAdminPortal.Controllers;
+
+[Route("api/[controller]")]
+[ApiController]
+public class EmployeesController : ControllerBase
 {
+    private readonly ApplicationDbContext _dbContext;
+    private readonly IPublishEndpoint _publishEndpoint;
 
-    
-    [Route("api/[controller]")]
-    [ApiController]
-    public class EmployeesController : ControllerBase
+    public EmployeesController(ApplicationDbContext dbContext, IPublishEndpoint publishEndpoint)
     {
-        private readonly ApplicationDbContext dbContext;
-        public EmployeesController(ApplicationDbContext dbContext) {
-            this.dbContext = dbContext;
-        }
-        
-        
-        [HttpGet]
-        public IActionResult GetAllEmployees()
+        _dbContext = dbContext;
+        _publishEndpoint = publishEndpoint;
+    }
+
+    [HttpGet]
+    public IActionResult GetAllEmployees()
+        => Ok(_dbContext.Employees.ToList());
+
+    [HttpGet("{id:guid}")]
+    public IActionResult GetEmployeeId(Guid id)
+    {
+        var emp = _dbContext.Employees.Find(id);
+        if (emp is null) return NotFound();
+        return Ok(emp);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AddEmployee(AddEmployeeDto dto)
+    {
+        var emp = new Employee
         {
-            return Ok(dbContext.Employees.ToList());
-        }
+            Name = dto.Name,
+            Email = dto.Email,
+            Phone = dto.Phone,
+            Salary = dto.Salary,
+        };
 
-        [HttpPost]
-        public IActionResult AddEmployee(AddEmployeeDto addEmployeeDto) {
-            var employeeEntity = new Employee()
-            {
-                Name = addEmployeeDto.Name,
-                Email = addEmployeeDto.Email,
-                Phone = addEmployeeDto.Phone,
-                Salary = addEmployeeDto.Salary,
-            };
+        _dbContext.Employees.Add(emp);
+        _dbContext.SaveChanges();
 
-            dbContext.Employees.Add(employeeEntity);
-            dbContext.SaveChanges();
+        await _publishEndpoint.Publish(new EmployeeCreatedEvent(emp.id, emp.Name, emp.Email, emp.Phone, emp.Salary));
 
-            return Ok(employeeEntity);
-        }
+        return Ok(emp);
+    }
 
-        [HttpGet]
-        [Route("{id:guid}")]
-        public IActionResult GetEmployeeId(Guid id)
-        {
-            var emp = dbContext.Employees.Find(id);
-            if (emp is null) return NotFound();
-            return Ok(emp);
-        }
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateEmployee(Guid id, UpdateEmployeeDto dto)
+    {
+        var emp = _dbContext.Employees.Find(id);
+        if (emp is null) return NotFound();
 
-        [HttpPut]
-        [Route("{id:guid}")]
-        public IActionResult UpdateEmployee(Guid id, UpdateEmployeeDto updateEmployeeDto)
-        {
-            var emp = dbContext.Employees.Find(id);
-            if(emp is null)
-            {
-                return NotFound();
-            }
-            emp.Name = updateEmployeeDto.Name;
-            emp.Email = updateEmployeeDto.Email;
-            emp.Phone = updateEmployeeDto.Phone;
-            emp.Salary = updateEmployeeDto.Salary;
+        emp.Name = dto.Name;
+        emp.Email = dto.Email;
+        emp.Phone = dto.Phone;
+        emp.Salary = dto.Salary;
+        _dbContext.SaveChanges();
 
-            dbContext.SaveChanges();
+        await _publishEndpoint.Publish(new EmployeeUpdatedEvent(emp.id, emp.Name, emp.Email, emp.Phone, emp.Salary));
 
-            return Ok(emp);
-        }
+        return Ok(emp);
+    }
 
-        [HttpDelete]
-        [Route("{id:guid}")]
-        public IActionResult DeleteEmployee(Guid id) {
-            var emp = dbContext.Employees.Find(id);
-            if(emp is null) return NotFound();
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteEmployee(Guid id)
+    {
+        var emp = _dbContext.Employees.Find(id);
+        if (emp is null) return NotFound();
 
-            dbContext.Employees.Remove(emp);
-            dbContext.SaveChanges() ;
-            return Ok();
-        }
+        _dbContext.Employees.Remove(emp);
+        _dbContext.SaveChanges();
 
+        await _publishEndpoint.Publish(new EmployeeDeletedEvent(id, emp.Email));
+
+        return Ok();
     }
 }
