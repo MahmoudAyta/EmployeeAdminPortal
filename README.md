@@ -2,7 +2,7 @@
 
 An Employee Management REST API built with **ASP.NET Core Web API** and **Entity Framework Core**. It provides CRUD operations for employee records. Each change is published as an event to **RabbitMQ**, and the API can read data from the **PharmaPOS** service. Authentication is handled by **Keycloak**, and **Swagger UI** is used for documentation and testing.
 
-Part of the [PharmaPOS System](https://github.com/MahmoudAyta/PharmaPOS-System), together with [PharmaPOS](https://github.com/MahmoudAyta/PharmaPOS).
+Part of the [PharmaPOS System](https://github.com/MahmoudAyta/PharmaPOS-System), together with [PharmaPOS](https://github.com/MahmoudAyta/Pharma_POS).
 
 ## Features
 
