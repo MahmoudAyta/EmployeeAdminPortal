@@ -40,13 +40,22 @@ namespace EmployeeAdminPortal.Controllers
             dbContext.Employees.Add(employeeEntity);
             dbContext.SaveChanges();
 
-            await _publishEndpoint.Publish(new EmployeeCreatedEvent(
+            var published = await TryPublishAsync(new EmployeeCreatedEvent(
                 employeeEntity.id,
                 employeeEntity.Name,
                 employeeEntity.Email,
                 employeeEntity.Phone,
                 employeeEntity.Salary
             ));
+
+            if (!published)
+            {
+                return StatusCode(StatusCodes.Status202Accepted, new
+                {
+                    employee = employeeEntity,
+                    warning = "Employee saved, but sync to PharmaPOS failed. Event was not sent."
+                });
+            }
 
             return Ok(employeeEntity);
         }
@@ -74,13 +83,22 @@ namespace EmployeeAdminPortal.Controllers
 
             dbContext.SaveChanges();
 
-            await _publishEndpoint.Publish(new EmployeeUpdatedEvent(
+            var published = await TryPublishAsync(new EmployeeUpdatedEvent(
                 emp.id,
                 emp.Name,
                 emp.Email,
                 emp.Phone,
                 emp.Salary
             ));
+
+            if (!published)
+            {
+                return StatusCode(StatusCodes.Status202Accepted, new
+                {
+                    employee = emp,
+                    warning = "Employee updated, but sync to PharmaPOS failed. Event was not sent."
+                });
+            }
 
             return Ok(emp);
         }
@@ -95,9 +113,36 @@ namespace EmployeeAdminPortal.Controllers
             dbContext.Employees.Remove(emp);
             dbContext.SaveChanges();
 
-            await _publishEndpoint.Publish(new EmployeeDeletedEvent(emp.id, emp.Email));
+            var published = await TryPublishAsync(new EmployeeDeletedEvent(emp.id, emp.Email));
+
+            if (!published)
+            {
+                return StatusCode(StatusCodes.Status202Accepted, new
+                {
+                    warning = "Employee deleted, but sync to PharmaPOS failed. Event was not sent."
+                });
+            }
 
             return Ok();
         }
+
+        #region Helper
+        private async Task<bool> TryPublishAsync<T>(T message) where T : class
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await _publishEndpoint.Publish(message, cts.Token);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                HttpContext.RequestServices
+                    .GetRequiredService<ILogger<EmployeesController>>()
+                    .LogError(ex, "Failed to publish {Event}", typeof(T).Name);
+                return false;
+            }
+        }
+        #endregion
     }
 }
