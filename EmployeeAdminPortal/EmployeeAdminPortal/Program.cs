@@ -53,7 +53,10 @@ builder.Services.AddHttpClient("pharmapos", client =>
 });
 builder.Services.AddScoped<PharmaPOSService>();
 
+builder.Services.AddExceptionHandler<DownstreamExceptionHandler>();
+builder.Services.AddProblemDetails();
 var app = builder.Build();
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
