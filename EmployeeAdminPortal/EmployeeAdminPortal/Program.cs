@@ -16,7 +16,7 @@ builder.Services.AddSwaggerGen(c =>
         {
             Password = new Microsoft.OpenApi.OpenApiOAuthFlow
             {
-                TokenUrl = new Uri($"{builder.Configuration["Keycloak:BaseUrl"]}/realms/{builder.Configuration["Keycloak:Realm"]}/protocol/openid-connect/token"),
+                TokenUrl = new Uri($"{builder.Configuration["Keycloak:PublicUrl"] ?? builder.Configuration["Keycloak:BaseUrl"]}/realms/{builder.Configuration["Keycloak:Realm"]}/protocol/openid-connect/token"),
             }
         }
     });
@@ -36,11 +36,7 @@ builder.Services.AddMassTransit(x =>
 {
     x.UsingRabbitMq((ctx, cfg) =>
     {
-        cfg.Host("localhost", "/", h =>
-        {
-            h.Username("guest");
-            h.Password("guest");
-        });
+        cfg.Host(builder.Configuration["RabbitMQ:Host"] ?? "localhost", "/", h => { h.Username("guest"); h.Password("guest"); });
     });
 });
 
@@ -56,6 +52,11 @@ builder.Services.AddScoped<PharmaPOSService>();
 builder.Services.AddExceptionHandler<DownstreamExceptionHandler>();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+}
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
