@@ -2,20 +2,21 @@
 
 An Employee Management REST API built with **ASP.NET Core Web API** and **Entity Framework Core**. It provides CRUD operations for employee records. Each change is published as an event to **RabbitMQ**, and the API can read data from the **PharmaPOS** service. Authentication is handled by **Keycloak**, and **Swagger UI** is used for documentation and testing.
 
-Part of the [PharmaPOS System](https://github.com/MahmoudAyta/PharmaPOS-System), together with [PharmaPOS](https://github.com/MahmoudAyta/Pharma_POS).
+Part of the [PharmaPOS System](https://github.com/MahmoudAyta/PharmaPOS-System), together with [Pharma_POS](https://github.com/MahmoudAyta/Pharma_POS). To run the whole system with one command, start from that repo.
 
 ## Features
 
 * Create, Read, Update, and Delete (CRUD) employees
 * RESTful API design
-* Entity Framework Core
-* SQL Server database
-* Swagger UI for testing API endpoints
-* Clean project structure
-* Publishes `EmployeeCreated`, `EmployeeUpdated` and `EmployeeDeleted` events with MassTransit and RabbitMQ
+* Entity Framework Core with SQL Server
+* Publishes `EmployeeCreated`, `EmployeeUpdated` and `EmployeeDeleted` events (MassTransit + RabbitMQ)
 * Service-to-service calls to PharmaPOS admin endpoints, using a Keycloak client credentials token
 * Proxy endpoints for PharmaPOS users and sales
 * Swagger UI login through Keycloak (OAuth2 password flow)
+* Clear `503` responses when PharmaPOS or Keycloak is unavailable
+* If RabbitMQ is down, the request returns `202` with a warning instead of hanging
+* Database created automatically on startup in development
+* Dockerfile included
 
 ## Architecture
 
@@ -31,9 +32,10 @@ Keycloak issues tokens for both services
 * C#
 * Entity Framework Core
 * SQL Server
-* Swagger / OpenAPI
-* MassTransit + RabbitMQ
+* MassTransit (8.x) + RabbitMQ
 * Keycloak (OAuth2 / JWT)
+* Swagger / OpenAPI
+* Docker
 
 ## Endpoints
 
@@ -44,32 +46,40 @@ Keycloak issues tokens for both services
 | GET | `/api/PharmaPOS/users` | PharmaPOS users (proxy) |
 | GET | `/api/PharmaPOS/sales` | PharmaPOS sales (proxy) |
 
-## Getting Started
+## Run With Docker (recommended)
+
+Use the [system repo](https://github.com/MahmoudAyta/PharmaPOS-System). It starts SQL Server, RabbitMQ, Keycloak and both APIs together:
+
+```bash
+git clone https://github.com/MahmoudAyta/PharmaPOS-System.git
+git clone https://github.com/MahmoudAyta/EmployeeAdminPortal.git
+git clone https://github.com/MahmoudAyta/Pharma_POS.git
+cd PharmaPOS-System
+docker compose up --build
+```
+
+Swagger is then at `http://localhost:5237/swagger`.
+
+## Run Locally
 
 ### Prerequisites
 
 * .NET SDK
 * SQL Server
-* Visual Studio 2022 (or any IDE that supports .NET)
 * RabbitMQ
-* Keycloak (realm `pharmapos`)
+* Keycloak with the `pharmapos` realm (the realm file is in the system repo: `keycloak/pharmapos-realm.json`)
 * PharmaPOS running on `https://localhost:7088`
 
 ### Installation
 
-1. Clone the repository.
+1. Clone the repository and open the project folder.
 
 ```bash
-git clone https://github.com/ma7moud3zim/EmployeeAdminPortal.git
+git clone https://github.com/MahmoudAyta/EmployeeAdminPortal.git
+cd EmployeeAdminPortal/EmployeeAdminPortal/EmployeeAdminPortal
 ```
 
-2. Navigate to the project directory.
-
-```bash
-cd EmployeeAdminPortal
-```
-
-3. Update `appsettings.json`.
+2. Check `appsettings.json`.
 
 ```json
 {
@@ -78,38 +88,35 @@ cd EmployeeAdminPortal
     "BaseUrl": "http://localhost:8080",
     "Realm": "pharmapos",
     "ClientId": "employee-portal-api",
-    "ClientSecret": "<secret>"
+    "ClientSecret": "SET-IN-USER-SECRETS"
   },
   "PharmaPOS": { "BaseUrl": "https://localhost:7088" }
 }
 ```
 
-Do not commit real secrets. Use user-secrets or environment variables.
-
-4. Start RabbitMQ.
+3. Store the client secret outside the repo.
 
 ```bash
-docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+dotnet user-secrets set "Keycloak:ClientSecret" "<your client secret>"
 ```
 
-5. Apply Entity Framework migrations.
+4. Run the project. The database is created on startup in development.
 
 ```bash
-dotnet ef database update
+dotnet run --launch-profile https
 ```
 
-6. Run the project.
+### Optional settings
 
-```bash
-dotnet run
-```
+* `RabbitMQ:Host`: RabbitMQ host name (default `localhost`)
+* `Keycloak:PublicUrl`: Keycloak address used by the browser for Swagger login, when it differs from `Keycloak:BaseUrl` (for example inside Docker)
 
 ## API Documentation
 
 After running the application, open Swagger in your browser.
 
 ```
-https://localhost:<port>/swagger
+https://localhost:7264/swagger
 ```
 
 Click **Authorize** and log in with a Keycloak user to call protected endpoints.
@@ -127,9 +134,10 @@ EmployeeAdminPortal/
 ├── Data/
 ├── Models/
 ├── Events/             # Event contracts
-├── Services/           # Keycloak token + PharmaPOS client
+├── Services/           # Keycloak token, PharmaPOS client, error handler
 ├── Migrations/
 ├── Properties/
+├── Dockerfile
 ├── appsettings.json
 ├── Program.cs
 └── README.md
@@ -149,4 +157,4 @@ EmployeeAdminPortal/
 
 ## Roadmap
 
-Outbox pattern, SignalR notifications, docker-compose, CI.
+Outbox pattern, authorization on the employee endpoints, unique email validation, unit tests, CI.
